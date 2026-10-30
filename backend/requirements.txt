@@ -1,0 +1,24 @@
+# Core pipeline
+faster-whisper==1.0.3
+pyannote.audio==3.3.1
+torch>=2.1.0
+torchaudio>=2.1.0
+
+# LLM (via Ollama's local API, no extra SDK needed - we call it via requests)
+requests==2.32.3
+ollama==0.3.3
+
+# Evaluation
+jiwer==3.0.4
+
+# Backend
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.9
+pydantic==2.9.2
+
+# Database (added in Phase 4)
+sqlalchemy==2.0.35
+
+# Utilities
+python-dotenv==1.0.1
