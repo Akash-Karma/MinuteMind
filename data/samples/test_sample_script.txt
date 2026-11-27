@@ -1,0 +1,15 @@
+GROUND TRUTH for test_sample.wav (2 synthetic speakers)
+
+Speaker A: Okay everyone, let's start the weekly project meeting. First, the client demo is next Friday.
+Speaker B: Right. I can prepare the slides for the demo. I will send the draft by Wednesday.
+Speaker A: Great. We also need someone to book the conference room.
+Speaker B: Priya, can you book the room for Friday morning?
+Speaker A: Sure, I will book the room by tomorrow afternoon.
+Speaker B: One more thing. The budget numbers are still missing.
+Speaker A: I will email the updated budget to the whole team by Thursday.
+Speaker B: Perfect. Then we are done. Thanks everyone.
+
+EXPECTED ACTION ITEMS
+1. Prepare/send demo slides draft - Speaker B - by Wednesday
+2. Book the conference room - Speaker A - by tomorrow afternoon
+3. Email updated budget to the team - Speaker A - by Thursday

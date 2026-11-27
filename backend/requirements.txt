@@ -22,3 +22,8 @@ sqlalchemy==2.0.35
 
 # Utilities
 python-dotenv==1.0.1
+
+numpy<2
+pandas<2.3
+huggingface_hub<1.0
+matplotlib

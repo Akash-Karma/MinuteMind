@@ -4,6 +4,10 @@ Phase 1: Speaker diarization using pyannote.audio, merged with Whisper transcrip
 Diarization tells us WHO spoke WHEN (speaker turns with timestamps).
 Whisper tells us WHAT was said WHEN.
 This module merges the two into a single speaker-labeled transcript.
+
+Usage (from the project root, venv active):
+  python backend/pipeline/diarize.py data/samples/meeting01.wav
+  python backend/pipeline/diarize.py data/samples/meeting01.wav transcript_merged_01.json
 """
 import os
 from dataclasses import dataclass
@@ -43,7 +47,9 @@ def diarize_audio(pipeline: Pipeline, audio_path: str) -> list[SpeakerTurn]:
 def assign_speaker_to_segment(segment_start: float, segment_end: float, turns: list[SpeakerTurn]) -> str:
     """
     Finds which speaker turn has the greatest time overlap with a given
-    Whisper segment. This is a simple but effective merge heuristic.
+    Whisper segment. If the segment overlaps no turn at all (it fell in a gap),
+    falls back to the nearest turn in time, so no segment is ever labeled "Unknown"
+    (which would otherwise be treated as a real speaker downstream).
     """
     best_speaker = "Unknown"
     best_overlap = 0.0
@@ -52,6 +58,10 @@ def assign_speaker_to_segment(segment_start: float, segment_end: float, turns: l
         if overlap > best_overlap:
             best_overlap = overlap
             best_speaker = turn.speaker
+
+    if best_overlap == 0.0 and turns:
+        mid = (segment_start + segment_end) / 2
+        best_speaker = min(turns, key=lambda t: min(abs(t.start - mid), abs(t.end - mid))).speaker
     return best_speaker
 
 
@@ -92,10 +102,11 @@ if __name__ == "__main__":
     import json
     from transcribe import load_whisper_model, transcribe_audio
 
-    audio_file = sys.argv[1] if len(sys.argv) > 1 else "../../data/samples/test1.wav"
+    audio_file = sys.argv[1] if len(sys.argv) > 1 else "data/samples/test_sample.wav"
+    out_file = sys.argv[2] if len(sys.argv) > 2 else "transcript_merged.json"
 
     print("Loading models (this can take a minute the first time)...")
-    whisper_model = load_whisper_model(model_size="medium")
+    whisper_model = load_whisper_model(model_size="small")
     diar_pipeline = load_diarization_pipeline()
 
     print(f"Transcribing {audio_file}...")
@@ -112,6 +123,6 @@ if __name__ == "__main__":
     print("=" * 50)
     print(format_transcript(merged))
 
-    with open("transcript_merged.json", "w", encoding="utf-8") as f:
+    with open(out_file, "w", encoding="utf-8") as f:
         json.dump(merged, f, indent=2, ensure_ascii=False)
-    print("\n\nSaved to transcript_merged.json — this feeds into Phase 2 (extraction).")
+    print(f"\n\nSaved to {out_file} — this feeds into Phase 2 (extraction).")

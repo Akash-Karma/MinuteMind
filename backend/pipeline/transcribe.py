@@ -4,6 +4,7 @@ Phase 1: Transcription module using faster-whisper.
 Given an audio file, returns a list of segments with start/end timestamps
 and text. This output gets merged with diarization output in diarize.py.
 """
+import torch
 from dataclasses import dataclass
 from faster_whisper import WhisperModel
 
@@ -17,7 +18,7 @@ class TranscriptSegment:
 
 def load_whisper_model(model_size: str = "medium", device: str = "cuda", compute_type: str = "float16"):
     """
-    model_size options: tiny, base, small, medium, large-v3
+    model_size options: small, base, small, medium, large-v3
     On a 4GB VRAM card, 'small' or 'medium' are the sweet spot.
     Use compute_type='int8' if you hit CUDA out-of-memory errors on 'medium'.
     """
@@ -30,8 +31,13 @@ def transcribe_audio(model: WhisperModel, audio_path: str, language: str = None)
     if you know it in advance (slightly faster, occasionally more accurate).
     Whisper handles code-switching reasonably even without forcing a language.
     """
-    segments, info = model.transcribe(audio_path, language=language, beam_size=5, vad_filter=True)
-
+    segments, info = model.transcribe(
+            audio_path,
+            language=language,
+            beam_size=5,
+            vad_filter=True,
+            condition_on_previous_text=False,
+        )
     print(f"Detected language: {info.language} (probability: {info.language_probability:.2f})")
 
     result = []
@@ -47,7 +53,7 @@ if __name__ == "__main__":
     audio_file = sys.argv[1] if len(sys.argv) > 1 else "../../data/samples/test1.wav"
 
     print(f"Loading Whisper model...")
-    model = load_whisper_model(model_size="medium")
+    model = load_whisper_model(model_size="small")
 
     print(f"Transcribing {audio_file}...")
     segments = transcribe_audio(model, audio_file)
