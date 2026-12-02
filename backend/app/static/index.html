@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MinuteMind</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --panel:#ffffff; --text:#1c2330; --muted:#6a7385; --line:#dfe3ea; --accent:#2f6fed;
+    --accent-text:#ffffff; --ok:#1c8a4f; --warn:#b26a00; --bad:#c23a3a; --chip:#eef1f6;
+  }
+  :root:not([data-theme="light"]) { color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#14171d; --panel:#1c2029; --text:#e7eaf0; --muted:#98a2b5; --line:#2c3240; --accent:#6c9bff;
+      --accent-text:#0e1320; --ok:#4cc38a; --warn:#e0a03a; --bad:#ef7a7a; --chip:#262b37;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:12px; padding:12px 20px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:18px; }
+  .badges { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { background:var(--chip); border-radius:999px; padding:2px 10px; font-size:12px; color:var(--muted); white-space:nowrap; }
+  .chip.ok { color:var(--ok); } .chip.warn { color:var(--warn); } .chip.bad { color:var(--bad); }
+  main { display:grid; grid-template-columns:320px 1fr; gap:16px; padding:16px 20px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+  section.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+  h2 { margin:0 0 10px; font-size:15px; } h3 { margin:14px 0 6px; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 2px; }
+  input[type=text], input[type=date], input[type=number], select, textarea {
+    width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--text); font:inherit; }
+  input[type=file] { width:100%; font-size:13px; }
+  button { font:inherit; padding:6px 12px; border-radius:7px; border:1px solid var(--line); background:var(--panel); color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.small { padding:3px 9px; font-size:13px; }
+  button.approve.on { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.reject.on { background:var(--bad); color:#fff; border-color:var(--bad); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .meeting { padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; cursor:pointer; }
+  .meeting:hover { border-color:var(--accent); } .meeting.sel { border-color:var(--accent); background:var(--chip); }
+  .meeting .t { font-weight:600; } .meeting .s { font-size:12px; color:var(--muted); }
+  .steps { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+  .step { font-size:12px; padding:2px 9px; border-radius:999px; background:var(--chip); color:var(--muted); }
+  .step.done { color:var(--ok); } .step.now { background:var(--accent); color:var(--accent-text); }
+  .error { color:var(--bad); background:var(--chip); padding:8px 10px; border-radius:8px; margin:8px 0; white-space:pre-wrap; }
+  table { width:100%; border-collapse:collapse; } th { text-align:left; font-size:12px; color:var(--muted); font-weight:600; padding:4px 6px; }
+  td { padding:6px; border-top:1px solid var(--line); vertical-align:top; }
+  tr.rejected td { opacity:.45; } td input[type=text], td select { padding:5px 7px; }
+  .ev { font-size:12px; color:var(--muted); margin-top:4px; } .ev b { color:var(--text); font-weight:600; }
+  .due { font-size:12px; color:var(--ok); margin-top:3px; } .due.none { color:var(--muted); }
+  .turn { padding:6px 0; border-top:1px solid var(--line); } .turn:first-child { border-top:0; }
+  .turn .who { font-weight:600; } .turn .ts { color:var(--muted); font-size:12px; margin-left:6px; }
+  .muted { color:var(--muted); } .empty { color:var(--muted); padding:8px 0; }
+  .toast { position:fixed; bottom:18px; right:18px; background:var(--text); color:var(--bg); padding:9px 14px; border-radius:8px; max-width:380px; z-index:10; }
+  details summary { cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MinuteMind</h1><span class="muted">meeting recordings to action items, on your own machine</span>
+  <div class="badges" id="badges"></div>
+</header>
+<main>
+  <div>
+    <section class="panel">
+      <h2>New meeting</h2>
+      <form id="upload-form">
+        <label>Recording (audio or video)</label>
+        <input type="file" id="f-file" accept="audio/*,video/*,.mp3,.wav,.m4a,.mp4,.mkv,.webm,.ogg,.flac" required>
+        <label>Title</label><input type="text" id="f-title" placeholder="Weekly project meeting">
+        <label>Meeting date (used to turn "by Friday" into a date)</label><input type="date" id="f-date">
+        <div class="row">
+          <div style="flex:1"><label>Extraction</label>
+            <select id="f-extractor"><option value="llm">Read everything (tested)</option><option value="hybrid">Hybrid (experimental)</option></select></div>
+          <div style="width:110px"><label>Speakers</label><input type="number" id="f-speakers" min="0" max="12" placeholder="auto"></div>
+        </div>
+        <label class="row" style="gap:6px"><input type="checkbox" id="f-verify"> Flag doubtful items (slower)</label>
+        <div style="margin-top:10px"><button class="primary" id="f-submit" type="submit">Upload and process</button></div>
+      </form>
+    </section>
+    <section class="panel"><h2>Meetings</h2><div id="list"></div></section>
+  </div>
+  <div id="detail"><section class="panel"><div class="empty">Upload a recording, or pick a meeting on the left.</div></section></div>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script>
+"use strict";
+const STEPS = [["queued","Queued"],["converting","Audio"],["transcribing","Transcribing"],["diarizing","Speakers"],["extracting","Action items"],["done","Done"]];
+const PROCESSING = new Set(["queued","converting","transcribing","diarizing","extracting"]);
+const state = { config:{}, meetings:[], currentId:null, current:null, timer:null, rev:0 };   // rev counts changes, so stale refreshes can be ignored
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else if (k === "checked" || k === "disabled" || k === "selected") e[k] = true;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) { if (kid === null || kid === undefined || kid === false) continue; e.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+  return e;
+}
+const $ = (id) => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4500); }
+
+async function api(path, opts = {}) {
+  if (opts.method && opts.method !== "GET") state.rev++;      // any change invalidates refreshes that are still in flight
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail || j); } catch (e) {}
+    throw new Error(msg);
+  }
+  return (r.headers.get("content-type") || "").includes("json") ? r.json() : r.text();
+}
+const jsonOpts = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const label = (owner, roster) => { const t = (roster || {})[owner]; return t ? t.split(",")[0].trim() : owner; };
+const fmtDue = (d) => { if (!d) return null; const dt = new Date(d.date + "T00:00:00"); return dt.toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short", year:"numeric" }) + (d.time ? " " + d.time : ""); };
+
+// ---------------------------------------------------------------- header + list
+function renderBadges() {
+  const c = state.config, b = $("badges"); b.replaceChildren();
+  b.append(el("span", { class: "chip " + (c.pipeline_mode === "fake" ? "warn" : "ok"), text: c.pipeline_mode === "fake" ? "demo mode (no models)" : "local models: " + (c.whisper_model || "") + " + " + (c.default_model || "") }));
+  b.append(el("span", { class: "chip " + (c.n8n_configured ? "ok" : ""), text: c.n8n_configured ? "n8n connected" : "n8n not set" }));
+}
+async function refreshList() {
+  state.meetings = await api("/api/meetings"); renderList();
+}
+function renderList() {
+  const box = $("list"); box.replaceChildren();
+  if (!state.meetings.length) { box.append(el("div", { class: "empty", text: "No meetings yet." })); return; }
+  for (const m of state.meetings) {
+    const sub = PROCESSING.has(m.status) ? (m.stage || m.status) : m.status === "failed" ? "failed" : `${m.n_approved} approved, ${m.n_items} items`;
+    box.append(el("div", { class: "meeting" + (m.id === state.currentId ? " sel" : ""), onclick: () => openMeeting(m.id) },
+      el("div", { class: "t", text: m.title }), el("div", { class: "s", text: `${m.meeting_date || ""} · ${sub}` })));
+  }
+}
+
+// ---------------------------------------------------------------- detail
+async function openMeeting(id) { state.currentId = id; await reload(true); renderList(); }
+async function reload(force = false) {
+  if (!state.currentId) return;
+  const rev = state.rev;
+  try {
+    const m = await api("/api/meetings/" + state.currentId);
+    if (rev !== state.rev) return;               // something changed while this was loading: this answer is stale
+    const changed = force || !state.current || state.current.status !== m.status || state.current.stage !== m.stage;
+    state.current = m;
+    if (changed) renderDetail();
+  } catch (e) { state.currentId = null; state.current = null; $("detail").replaceChildren(el("section", { class: "panel" }, el("div", { class: "empty", text: "That meeting no longer exists." }))); }
+}
+
+function stepper(m) {
+  const idx = STEPS.findIndex(s => s[0] === m.status);
+  return el("div", { class: "steps" }, STEPS.map(([key, name], i) =>
+    el("span", { class: "step" + (m.status === "done" || (idx > i) ? " done" : "") + (i === idx && m.status !== "done" ? " now" : ""), text: name })));
+}
+
+function renderDetail() {
+  const m = state.current, d = $("detail"); d.replaceChildren();
+  const head = el("section", { class: "panel" },
+    el("div", { class: "row" }, el("h2", { text: m.title, style: "margin:0" }),
+      el("span", { class: "chip " + (m.status === "done" ? "ok" : m.status === "failed" ? "bad" : "warn"), text: m.status }),
+      el("span", { class: "muted", text: m.meeting_date || "" }),
+      el("button", { class: "small", style: "margin-left:auto", text: "Delete", onclick: () => deleteMeeting(m.id) })));
+  if (PROCESSING.has(m.status)) { head.append(stepper(m)); head.append(el("div", { class: "muted", text: m.stage })); }
+  if (m.status === "failed") {
+    head.append(el("div", { class: "error", text: m.error || "Processing failed." }));
+    if (m.turns.length) head.append(el("div", { class: "row" }, el("span", { class: "muted", text: "The transcript was saved." }), el("button", { class: "small", text: "Retry extraction", onclick: () => reextract() })));
+  }
+  d.append(head);
+  if (m.turns.length) { d.append(speakersPanel(m)); }
+  if (m.status === "done" || m.items.length) d.append(itemsPanel(m));
+  if (m.turns.length) d.append(transcriptPanel(m));
+}
+
+function speakersPanel(m) {
+  const inputs = {};
+  const rows = m.speakers.map(s => {
+    const inp = el("input", { type: "text", value: (m.roster || {})[s] || "", placeholder: "e.g. Laura, project manager" });
+    inputs[s] = inp; return el("div", { class: "row", style: "margin-bottom:6px" }, el("span", { style: "width:110px", class: "muted", text: s }), el("span", { style: "flex:1" }, inp));
+  });
+  const collect = () => Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.value]));
+  const ext = el("select", {}, el("option", { value: "llm", text: "Read everything" }), el("option", { value: "hybrid", text: "Hybrid (experimental)" }));
+  ext.value = (m.options && m.options.extractor) || "llm";
+  const busy = PROCESSING.has(m.status);
+  return el("section", { class: "panel" }, el("h2", { text: "Speakers" }),
+    el("div", { class: "muted", style: "margin-bottom:8px", text: "Name each speaker (and their role). Roles help when someone is given work by role, like \"as the designer, you will...\"." }),
+    rows, el("div", { class: "row" },
+      el("button", { class: "small", text: "Save names", onclick: async () => { try { await api(`/api/meetings/${m.id}/roster`, jsonOpts("PUT", { roster: collect() })); toast("Names saved"); await reload(true); } catch (e) { toast(e.message); } } }),
+      ext,
+      el("button", { class: "small primary", disabled: busy, text: "Save and re-extract", onclick: async () => { try { await api(`/api/meetings/${m.id}/roster`, jsonOpts("PUT", { roster: collect() })); await reextract(ext.value); } catch (e) { toast(e.message); } } })),
+    el("div", { class: "muted", style: "margin-top:6px", text: "Re-extracting replaces the items the model found; items you added by hand are kept." }));
+}
+
+async function reextract(extractor) {
+  try { await api(`/api/meetings/${state.currentId}/reextract`, jsonOpts("POST", extractor ? { extractor } : {})); toast("Extraction started"); await reload(true); await refreshList(); startPolling(); }
+  catch (e) { toast(e.message); }
+}
+
+function itemRow(m, it) {
+  const patch = async (fields, rerender) => {
+    try { const upd = await api("/api/items/" + it.id, jsonOpts("PATCH", fields)); Object.assign(it, upd); if (rerender) renderDetail(); else { dueEl.textContent = dueText(it); dueEl.className = "due" + (it.due ? "" : " none"); } await refreshList(); }
+    catch (e) { toast(e.message); }
+  };
+  const dueText = (x) => x.due ? "→ " + fmtDue(x.due) : (x.deadline ? "no date found for this wording" : "no deadline");
+  const dueEl = el("div", { class: "due" + (it.due ? "" : " none"), text: dueText(it) });
+  const task = el("input", { type: "text", value: it.task, onchange: (e) => patch({ task: e.target.value }) });
+  const dl = el("input", { type: "text", value: it.deadline || "", placeholder: "none", onchange: (e) => patch({ deadline: e.target.value }) });
+  const owner = el("select", { onchange: (e) => patch({ owner: e.target.value }) },
+    [...new Set([...m.speakers, it.owner, ""])].map(s => el("option", { value: s, text: s ? label(s, m.roster) + (m.roster[s] ? "" : "") : "(nobody)", selected: s === it.owner })));
+  const status = (st, name, cls) => el("button", { class: `small ${cls} ` + (it.status === st ? "on" : ""), text: name, onclick: () => patch({ status: it.status === st ? "pending" : st }, true) });
+  const ev = it.evidence ? el("div", { class: "ev" }, el("b", { text: it.time ? `[${it.time}] ` : "" }), "“" + it.evidence + "”") : null;
+  const flag = (it.needs_review || it.note) ? el("div", { class: "ev", style: "color:var(--warn)", text: "Check this: " + (it.note || "the model was unsure") }) : null;
+  return el("tr", { class: it.status === "rejected" ? "rejected" : "" },
+    el("td", {}, task, ev, flag), el("td", { style: "width:150px" }, owner), el("td", { style: "width:170px" }, dl, dueEl),
+    el("td", { style: "width:190px;white-space:nowrap" }, status("approved", "Approve", "approve"), " ", status("rejected", "Reject", "reject"), " ",
+      el("button", { class: "small", title: "Delete", text: "✕", onclick: async () => { try { await api("/api/items/" + it.id, { method: "DELETE" }); await reload(true); await refreshList(); } catch (e) { toast(e.message); } } })));
+}
+
+function itemsPanel(m) {
+  const body = el("tbody", {}, m.items.map(it => itemRow(m, it)));
+  const nApproved = m.items.filter(i => i.status === "approved").length;
+  const newTask = el("input", { type: "text", placeholder: "Add an action item the model missed…" });
+  const newDl = el("input", { type: "text", placeholder: "deadline (optional)" });
+  const newOwner = el("select", {}, [""].concat(m.speakers).map(s => el("option", { value: s, text: s ? label(s, m.roster) : "(nobody)" })));
+  const add = async () => { if (!newTask.value.trim()) return; try { await api(`/api/meetings/${m.id}/items`, jsonOpts("POST", { task: newTask.value, owner: newOwner.value, deadline: newDl.value })); await reload(true); await refreshList(); } catch (e) { toast(e.message); } };
+  const link = (fmt, name) => el("a", { href: `/api/meetings/${m.id}/export.${fmt}?status=approved`, download: "" }, el("button", { class: "small", disabled: !nApproved, text: name }));
+  const n8n = el("button", { class: "small primary", disabled: !nApproved || !state.config.n8n_configured, title: state.config.n8n_configured ? "" : "Set N8N_WEBHOOK_URL and restart the app",
+    text: "Send to n8n", onclick: async () => { try { const r = await api(`/api/meetings/${m.id}/sync`, { method: "POST" }); toast(`Sent ${r.sent} item(s) to n8n`); } catch (e) { toast(e.message); } } });
+  return el("section", { class: "panel" }, el("h2", { text: `Action items (${m.items.filter(i => i.status !== "rejected").length})` }),
+    m.items.length ? el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Task" }), el("th", { text: "Owner" }), el("th", { text: "Deadline" }), el("th", { text: "Review" }))), body)
+      : el("div", { class: "empty", text: PROCESSING.has(m.status) ? "Working on it…" : "No action items were found. You can add one below." }),
+    el("div", { class: "row", style: "margin-top:10px" }, el("span", { style: "flex:2;min-width:200px" }, newTask), newOwner, el("span", { style: "width:170px" }, newDl), el("button", { class: "small", text: "Add", onclick: add })),
+    el("h3", { text: "Export approved items (" + nApproved + ")" }),
+    el("div", { class: "row" }, link("ics", "Calendar (.ics)"), link("csv", "CSV"), link("json", "JSON"), n8n),
+    el("div", { class: "muted", style: "margin-top:6px", text: "Only approved items are exported. The calendar file includes items whose deadline could be turned into a date." }));
+}
+
+function transcriptPanel(m) {
+  const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  return el("section", { class: "panel" }, el("details", {}, el("summary", {}, el("b", { text: `Transcript (${m.turns.length} turns)` })),
+    el("div", { style: "margin-top:8px" }, m.turns.map(t => el("div", { class: "turn" }, el("span", { class: "who", text: label(t.speaker, m.roster) }), el("span", { class: "ts", text: fmt(t.start) }), el("div", { text: t.text }))))));
+}
+
+async function deleteMeeting(id) {
+  if (!confirm("Delete this meeting and its recording?")) return;
+  try { await api("/api/meetings/" + id, { method: "DELETE" }); state.currentId = null; state.current = null; $("detail").replaceChildren(el("section", { class: "panel" }, el("div", { class: "empty", text: "Meeting deleted." }))); await refreshList(); }
+  catch (e) { toast(e.message); }
+}
+
+// ---------------------------------------------------------------- upload + polling
+$("f-date").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$("upload-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const file = $("f-file").files[0]; if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file); fd.append("title", $("f-title").value); fd.append("meeting_date", $("f-date").value);
+  fd.append("extractor", $("f-extractor").value); fd.append("verify", $("f-verify").checked ? "true" : "false");
+  fd.append("num_speakers", $("f-speakers").value || "0");
+  const btn = $("f-submit"); btn.disabled = true; btn.textContent = "Uploading…";
+  try { const r = await api("/api/meetings", { method: "POST", body: fd }); $("upload-form").reset(); $("f-date").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); await refreshList(); await openMeeting(r.id); startPolling(); }
+  catch (e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = "Upload and process"; }
+});
+
+function anyBusy() { return state.meetings.some(m => PROCESSING.has(m.status)) || (state.current && PROCESSING.has(state.current.status)); }
+function startPolling() { if (state.timer) return; state.timer = setInterval(async () => { try { await refreshList(); await reload(false); } catch (e) {} if (!anyBusy()) { clearInterval(state.timer); state.timer = null; await reload(true); } }, 1500); }
+
+(async function init() {
+  try { state.config = await api("/api/config"); } catch (e) {}
+  renderBadges();
+  try { await refreshList(); } catch (e) { toast("Cannot reach the server: " + e.message); }
+  if (anyBusy()) startPolling();
+})();
+</script>
+</body>
+</html>

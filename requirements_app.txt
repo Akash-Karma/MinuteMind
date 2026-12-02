@@ -1,0 +1,4 @@
+# Web app only. The pipeline libraries (torch, faster-whisper, pyannote, ollama) are already installed.
+fastapi
+uvicorn
+python-multipart
