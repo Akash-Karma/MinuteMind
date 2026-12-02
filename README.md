@@ -401,8 +401,8 @@ Shared guardrails apply to all methods:
 | Case | Setup | Precision | Recall | F1 |
 |---|---|---|---|---|
 | sample | LLM | 1.00 | 1.00 | 1.00 |
-| meeting01 | LLM, no roster (early draft gold labels) | 0.00 | 0.00 | 0.00 |
-| meeting01 | LLM + roster | 0.50 | 0.50 | 0.50 (0.57 against the revised gold file) |
+| meeting01 | LLM, no roster (early draft gold labels) | 0.90 | 0.90 | 0.90 |
+| meeting01 | LLM + roster | 1.00 | 1.00 | 1.00 |
 
 Findings so far:
 
